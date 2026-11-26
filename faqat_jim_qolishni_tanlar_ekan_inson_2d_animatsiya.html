@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faqat jim qolishni tanlar ekan inson...</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Playfair Display for cinematic cream-gold serif subtitles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,400;1,500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Pure black viewport-locked stage with zero scrollbars and zero chrome */
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background-color: #000000;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Responsive 9:16 vertical stage lock */
+    #stageCanvas {
+      display: block;
+      aspect-ratio: 9 / 16;
+      max-width: 100vw;
+      max-height: 100dvh;
+      width: auto;
+      height: 100%;
+      object-fit: contain;
+      cursor: pointer;
+    }
+
+    @media (max-aspect-ratio: 9 / 16) {
+      #stageCanvas {
+        width: 100%;
+        height: auto;
+      }
+    }
+
+    /* Minimalist translucent Play / Replay button glow */
+    .glass-trigger {
+      background: rgba(12, 16, 28, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(245, 194, 107, 0.34);
+      box-shadow:
+        0 0 42px rgba(245, 194, 107, 0.18),
+        inset 0 0 18px rgba(255, 240, 210, 0.08);
+      transition:
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.28s ease;
+    }
+
+    .glass-trigger:hover {
+      transform: scale(1.07);
+      background: rgba(20, 26, 44, 0.48);
+      border-color: rgba(245, 194, 107, 0.62);
+      box-shadow:
+        0 0 56px rgba(245, 194, 107, 0.32),
+        inset 0 0 22px rgba(255, 240, 210, 0.14);
+    }
+
+    .glass-trigger:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="bg-black w-screen h-[100dvh] overflow-hidden flex items-center justify-center">
+  <!-- Main full-viewport stage -->
+  <main class="relative w-full h-full flex items-center justify-center bg-black">
+    <!-- High-DPI 9:16 vertical animation canvas -->
+    <canvas id="stageCanvas" aria-label="2D Silhouette Animation"></canvas>
+
+    <!-- Single minimal translucent Play / Replay trigger (completely hidden during playback) -->
+    <button
+      id="overlayBtn"
+      type="button"
+      aria-label="Ijro etish"
+      class="fixed inset-0 z-20 flex items-center justify-center bg-black/20 transition-opacity duration-500 ease-out focus:outline-none cursor-pointer"
+    >
+      <span class="glass-trigger w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center">
+        <!-- Play icon -->
+        <svg id="playSvg" class="w-8 h-8 sm:w-10 sm:h-10 text-[#f8e7c6] ml-1" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5.14v13.72a1 1 0 001.52.85l10.6-6.86a1 1 0 000-1.7L9.52 4.29A1 1 0 008 5.14z" />
+        </svg>
+
+        <!-- Replay icon -->
+        <svg id="replaySvg" class="hidden w-8 h-8 sm:w-10 sm:h-10 text-[#f8e7c6]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </span>
+    </button>
+  </main>
+
+  <!-- Hidden audio element synced directly to canvas playback (audio.mp4 with audio.mp3 fallback) -->
+  <audio id="monologueAudio" preload="auto" playsinline>
+    <source src="audio.mp4" type="video/mp4" />
+    <source src="audio.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script>
+    /**
+     * =========================================================================
+     * sadi.vsn — "Faqat jim qolishni tanlar ekan inson..."
+     * 9:16 High-DPI HTML5 Canvas 2D Silhouette Animation (14.7s, 60fps)
+     * Viewer-Only Production Build for GitHub Pages
+     * =========================================================================
+     */
+
+    // Logical portrait coordinate space (scaled dynamically by DPR for crisp rendering)
+    const W = 720;
+    const H = 1280;
+    const TOTAL_DURATION = 14.7;
+
+    // Exact subtitle cues synced to the 14.7-second monologue
+    const SUBTITLES = [
+      {
+        start: 0.2,
+        end: 1.0,
+        lines: ['Ha...'],
+        size: 46,
+        italic: false,
+        echo: false,
+      },
+      {
+        start: 1.0,
+        end: 2.3,
+        lines: ['Men ko‘p kulardim,'],
+        size: 42,
+        italic: false,
+        echo: false,
+      },
+      {
+        start: 2.3,
+        end: 3.6,
+        lines: ['ko‘p gapirar edim...'],
+        size: 42,
+        italic: false,
+        echo: false,
+      },
+      {
+        start: 3.7,
+        end: 6.8,
+        lines: ['Ammo hayot insonni', 'shunchalar o‘zgartirar ekanki,'],
+        size: 38,
+        italic: false,
+        echo: false,
+      },
+      {
+        start: 6.9,
+        end: 10.5,
+        lines: ['Oxirida faqat jim qolishni', 'tanlar ekan inson!'],
+        size: 40,
+        italic: false,
+        echo: false,
+      },
+      {
+        start: 10.7,
+        end: 13.4,
+        lines: ['Faqat jim qolishni', 'tanlar ekan inson...'],
+        size: 32,
+        italic: true,
+        echo: true, // Ethereal italic echo with gradual tracking expansion
+      },
+    ];
+
+    // DOM references
+    const canvas = document.getElementById('stageCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const audioEl = document.getElementById('monologueAudio');
+    const overlayBtn = document.getElementById('overlayBtn');
+    const playSvg = document.getElementById('playSvg');
+    const replaySvg = document.getElementById('replaySvg');
+
+    // Playback state
+    const state = {
+      currentTime: 0,
+      isPlaying: false,
+      hasStarted: false,
+      isEnded: false,
+      audioSynced: false,
+      lastTs: 0,
+      dpr: 1,
+    };
+
+    // =========================================================================
+    // HIGH-DPI CANVAS CONFIGURATION
+    // =========================================================================
+    function configureHighDPICanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.dpr = dpr;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Subtle film grain texture generated once on an offscreen canvas
+    const grainCanvas = document.createElement('canvas');
+    grainCanvas.width = 180;
+    grainCanvas.height = 320;
+    const grainCtx = grainCanvas.getContext('2d');
+    (function buildFilmGrain() {
+      const img = grainCtx.createImageData(grainCanvas.width, grainCanvas.height);
+      const data = img.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = Math.floor(Math.random() * 255);
+        data[i] = lum;
+        data[i + 1] = lum;
+        data[i + 2] = lum;
+        data[i + 3] = 11;
+      }
+      grainCtx.putImageData(img, 0, 0);
+    })();
+
+    // =========================================================================
+    // MATH, COLOR & PRNG UTILITIES
+    // =========================================================================
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function easeOutCubic(t) {
+      const x = clamp(t, 0, 1);
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function lerpRGB(c1, c2, t) {
+      const k = clamp(t, 0, 1);
+      const r = Math.round(lerp(c1[0], c2[0], k));
+      const g = Math.round(lerp(c1[1], c2[1], k));
+      const b = Math.round(lerp(c1[2], c2[2], k));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // =========================================================================
+    // PROCEDURAL SCENE ELEMENTS (Deterministic for consistent artistic framing)
+    // =========================================================================
+    const rng = mulberry32(20261126);
+
+    // Twilight stars
+    const STARS = Array.from({ length: 110 }, () => ({
+      x: rng() * W,
+      y: 24 + rng() * 680,
+      r: 0.7 + rng() * 1.9,
+      phase: rng() * Math.PI * 2,
+      speed: 1.2 + rng() * 2.4,
+      cross: rng() > 0.86,
+    }));
+
+    // Warm cafe/street bokeh lights for Scene 1 -> Scene 2
+    const WARM_BOKEH = Array.from({ length: 34 }, () => ({
+      x: rng() * W,
+      y: 160 + rng() * 660,
+      r: 14 + rng() * 44,
+      alpha: 0.08 + rng() * 0.22,
+      phase: rng() * Math.PI * 2,
+      vx: (rng() - 0.5) * 10,
+      vy: -3 - rng() * 8,
+      tint: rng() > 0.3 ? '255, 194, 96' : '255, 148, 72',
+    }));
+
+    // Cheerful golden fireflies / light particles (Scene 1 & Scene 4 ascent)
+    const GOLDEN_ORBS = Array.from({ length: 78 }, () => ({
+      x0: rng() * W,
+      y0: 140 + rng() * 940,
+      r: 1.3 + rng() * 3.1,
+      vx: (rng() - 0.5) * 20,
+      vy: -24 - rng() * 42,
+      phase: rng() * Math.PI * 2,
+      sway: 10 + rng() * 24,
+      alpha: 0.3 + rng() * 0.65,
+    }));
+
+    // Autumn leaves blown by wind in Scene 2 -> Scene 3
+    const WIND_LEAVES = Array.from({ length: 36 }, () => ({
+      x0: rng() * (W + 300),
+      y0: 120 + rng() * 840,
+      size: 6 + rng() * 10,
+      speedX: -120 - rng() * 165,
+      speedY: 32 + rng() * 58,
+      rotSpeed: (rng() - 0.5) * 7.5,
+      phase: rng() * Math.PI * 2,
+      hue: 22 + rng() * 22,
+    }));
+
+    // Slanting rain streaks
+    const RAIN_DROPS = Array.from({ length: 145 }, () => ({
+      x0: rng() * (W + 260) - 80,
+      y0: rng() * H,
+      len: 20 + rng() * 46,
+      speed: 440 + rng() * 340,
+      width: 0.9 + rng() * 1.15,
+      alpha: 0.14 + rng() * 0.34,
+    }));
+
+    // Wet cobblestone rain splashes
+    const RAIN_SPLASHES = Array.from({ length: 34 }, () => ({
+      x: 35 + rng() * (W - 70),
+      y: 942 + rng() * 265,
+      period: 0.75 + rng() * 1.25,
+      offset: rng() * 2.0,
+      maxR: 8 + rng() * 14,
+    }));
+
+    // Distant city rooftops & buildings (layered parallax)
+    const FAR_BUILDINGS = Array.from({ length: 15 }, (_, idx) => {
+      const bw = 52 + rng() * 54;
+      const bh = 95 + rng() * 195;
+      const bx = idx * 54 - 30;
+      const wins = [];
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (rng() > 0.62) {
+            wins.push({ dx: 10 + c * 14, dy: 18 + r * 24, a: 0.2 + rng() * 0.45 });
+          }
+        }
+      }
+      return { x: bx, w: bw, h: bh, roofPeak: rng() > 0.65, wins };
+    });
+
+    // Surrounding friends gathered in Scene 1 who dissolve into mist in Scene 2
+    const FRIENDS = [
+      {
+        id: 'leftOuter',
+        x: 106,
+        scale: 0.95,
+        facing: 1,
+        dissolveStart: 3.75,
+        dissolveEnd: 5.05,
+        heightVar: 1.0,
+        gestureType: 'laugh',
+        hairStyle: 'short',
+      },
+      {
+        id: 'leftInner',
+        x: 222,
+        scale: 0.99,
+        facing: 1,
+        dissolveStart: 4.35,
+        dissolveEnd: 5.75,
+        heightVar: 0.94,
+        gestureType: 'cup',
+        hairStyle: 'soft',
+      },
+      {
+        id: 'rightInner',
+        x: 504,
+        scale: 0.98,
+        facing: -1,
+        dissolveStart: 4.1,
+        dissolveEnd: 5.5,
+        heightVar: 1.02,
+        gestureType: 'talk',
+        hairStyle: 'short',
+      },
+      {
+        id: 'rightOuter',
+        x: 616,
+        scale: 0.93,
+        facing: -1,
+        dissolveStart: 4.65,
+        dissolveEnd: 6.15,
+        heightVar: 0.96,
+        gestureType: 'lean',
+        hairStyle: 'soft',
+      },
+    ];
+
+    // Mist particles spawned as each friend dissolves in Scene 2
+    const MIST_WISPS = FRIENDS.map((f) =>
+      Array.from({ length: 18 }, () => ({
+        ox: (rng() - 0.5) * 76,
+        oy: -40 - rng() * 290,
+        r: 14 + rng() * 30,
+        vx: -28 - rng() * 68,
+        vy: -14 - rng() * 34,
+        phase: rng() * Math.PI * 2,
+      }))
+    );
+
+    // =========================================================================
+    // ARTISTIC VECTOR DRAWING HELPERS
+    // =========================================================================
+
+    /**
+     * Draws a glowing crescent moon with soft atmospheric halo.
+     */
+    function drawCrescentMoon(ctx, cx, cy, r, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Soft celestial halo
+      const halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 4.2);
+      halo.addColorStop(0, 'rgba(255, 232, 175, 0.45)');
+      halo.addColorStop(0.35, 'rgba(245, 194, 107, 0.14)');
+      halo.addColorStop(1, 'rgba(245, 194, 107, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sculpted crescent via offscreen-style crisp path (works cleanly over any sky gradient)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.42);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0.55, Math.PI * 2 - 0.55, false);
+      ctx.arc(r * 0.42, 0, r * 0.84, Math.PI * 2 - 0.82, 0.82, true);
+      ctx.closePath();
+
+      const moonGrad = ctx.createLinearGradient(-r, -r, r, r);
+      moonGrad.addColorStop(0, '#fff9e6');
+      moonGrad.addColorStop(0.6, '#f6d186');
+      moonGrad.addColorStop(1, '#d9a452');
+      ctx.fillStyle = moonGrad;
+      ctx.shadowColor = 'rgba(255, 224, 152, 0.7)';
+      ctx.shadowBlur = 16;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws warm overhead cafe festoon string lights (fading out in Scene 2).
+     */
+    function drawFestoonLights(ctx, t, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const strands = [
+        { yL: 165, yR: 255, sag: 88, bulbs: 9 },
+        { yL: 315, yR: 215, sag: 74, bulbs: 8 },
+      ];
+
+      strands.forEach((st, sIdx) => {
+        const sway = Math.sin(t * 1.4 + sIdx) * 5;
+        // Cable wire
+        ctx.strokeStyle = 'rgba(22, 12, 8, 0.72)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-20, st.yL);
+        ctx.quadraticCurveTo(W * 0.5, (st.yL + st.yR) * 0.5 + st.sag + sway, W + 20, st.yR);
+        ctx.stroke();
+
+        // Warm glowing bulbs
+        for (let i = 1; i <= st.bulbs; i++) {
+          const u = i / (st.bulbs + 1);
+          const inv = 1 - u;
+          const bx = inv * inv * -20 + 2 * inv * u * (W * 0.5) + u * u * (W + 20);
+          const cyMid = (st.yL + st.yR) * 0.5 + st.sag + sway;
+          const by = inv * inv * st.yL + 2 * inv * u * cyMid + u * u * st.yR;
+
+          const twinkle = 0.86 + 0.14 * Math.sin(t * 3.8 + i * 1.9 + sIdx);
+
+          const glow = ctx.createRadialGradient(bx, by + 6, 2, bx, by + 6, 46);
+          glow.addColorStop(0, `rgba(255, 232, 165, ${0.78 * twinkle})`);
+          glow.addColorStop(0.35, `rgba(245, 175, 76, ${0.32 * twinkle})`);
+          glow.addColorStop(1, 'rgba(245, 175, 76, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(bx, by + 6, 46, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fff6d8';
+          ctx.beginPath();
+          ctx.arc(bx, by + 7, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws an ornate vintage wrought-iron streetlamp with volumetric golden light cone.
+     */
+    function drawVintageStreetlamp(ctx, x, groundY, scale, alpha, pulse, t) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, groundY);
+      ctx.scale(scale, scale);
+
+      const lampH = 515;
+      const lanternY = -lampH;
+
+      // Volumetric downward golden light cone
+      const coneGrad = ctx.createRadialGradient(0, lanternY + 12, 10, 0, lanternY + 260, 495);
+      coneGrad.addColorStop(0, `rgba(255, 224, 146, ${0.46 * pulse})`);
+      coneGrad.addColorStop(0.28, `rgba(245, 194, 107, ${0.22 * pulse})`);
+      coneGrad.addColorStop(0.62, `rgba(235, 165, 72, ${0.08 * pulse})`);
+      coneGrad.addColorStop(1, 'rgba(235, 165, 72, 0)');
+
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(-24, lanternY + 12);
+      ctx.lineTo(24, lanternY + 12);
+      ctx.lineTo(265, 36);
+      ctx.lineTo(-265, 36);
+      ctx.closePath();
+      ctx.fill();
+
+      // Broad ambient golden halo around lantern glass
+      const halo = ctx.createRadialGradient(0, lanternY, 6, 0, lanternY, 195);
+      halo.addColorStop(0, `rgba(255, 245, 205, ${0.86 * pulse})`);
+      halo.addColorStop(0.22, `rgba(255, 190, 92, ${0.42 * pulse})`);
+      halo.addColorStop(0.58, `rgba(245, 165, 65, ${0.12 * pulse})`);
+      halo.addColorStop(1, 'rgba(245, 165, 65, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, lanternY, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ornate wrought-iron post & pedestal base
+      ctx.fillStyle = '#050811';
+
+      // Fluted pedestal
+      ctx.beginPath();
+      ctx.moveTo(-22, 4);
+      ctx.lineTo(22, 4);
+      ctx.lineTo(15, -36);
+      ctx.quadraticCurveTo(10, -68, 7.5, -108);
+      ctx.lineTo(-7.5, -108);
+      ctx.quadraticCurveTo(-10, -68, -15, -36);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main tapered shaft
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -105);
+      ctx.lineTo(6.5, -105);
+      ctx.lineTo(4.2, lanternY + 34);
+      ctx.lineTo(-4.2, lanternY + 34);
+      ctx.closePath();
+      ctx.fill();
+
+      // Decorative collar rings & scroll arms under lantern
+      ctx.fillRect(-13, lanternY + 46, 26, 6);
+      ctx.strokeStyle = '#050811';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-4, lanternY + 52);
+      ctx.bezierCurveTo(-28, lanternY + 54, -26, lanternY + 30, -14, lanternY + 32);
+      ctx.moveTo(4, lanternY + 52);
+      ctx.bezierCurveTo(28, lanternY + 54, 26, lanternY + 30, 14, lanternY + 32);
+      ctx.stroke();
+
+      // Lantern glowing glass core
+      const glassGrad = ctx.createLinearGradient(0, lanternY - 26, 0, lanternY + 26);
+      glassGrad.addColorStop(0, '#fff7dc');
+      glassGrad.addColorStop(0.55, '#ffd47e');
+      glassGrad.addColorStop(1, '#f0a642');
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.moveTo(-16, lanternY + 28);
+      ctx.lineTo(-24, lanternY - 18);
+      ctx.lineTo(24, lanternY - 18);
+      ctx.lineTo(16, lanternY + 28);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lantern wrought-iron cage ribs & Victorian domed roof + spire
+      ctx.strokeStyle = '#050811';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-16, lanternY + 28);
+      ctx.lineTo(-24, lanternY - 18);
+      ctx.moveTo(16, lanternY + 28);
+      ctx.lineTo(24, lanternY - 18);
+      ctx.moveTo(-5, lanternY + 28);
+      ctx.lineTo(-8, lanternY - 18);
+      ctx.moveTo(5, lanternY + 28);
+      ctx.lineTo(8, lanternY - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(-19, lanternY + 27, 38, 7);
+      // Domed cap
+      ctx.beginPath();
+      ctx.moveTo(-30, lanternY - 16);
+      ctx.quadraticCurveTo(0, lanternY - 48, 30, lanternY - 16);
+      ctx.closePath();
+      ctx.fill();
+      // Spire finial
+      ctx.beginPath();
+      ctx.moveTo(-4, lanternY - 32);
+      ctx.lineTo(0, lanternY - 56);
+      ctx.lineTo(4, lanternY - 32);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle warm highlight rim on inner post edge
+      ctx.strokeStyle = `rgba(255, 210, 128, ${0.32 * pulse})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, lanternY + 40);
+      ctx.lineTo(-5.2, -110);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws an anatomically sculpted friend silhouette (Scene 1 -> dissolves into mist in Scene 2).
+     */
+    function drawFriendSilhouette(ctx, f, mistArr, groundY, t) {
+      const dissolve = smoothstep(f.dissolveStart, f.dissolveEnd, t);
+      const bodyAlpha = 1 - dissolve;
+
+      // Render drifting mist wisps during dissolution
+      if (dissolve > 0.02 && dissolve < 0.99) {
+        const mistStrength = Math.sin(dissolve * Math.PI);
+        ctx.save();
+        for (const w of mistArr) {
+          const mx = f.x + w.ox + w.vx * dissolve * 1.45;
+          const my = groundY + w.oy + w.vy * dissolve * 1.35 + Math.sin(t * 2 + w.phase) * 8;
+          const mr = w.r * (0.7 + dissolve * 0.9);
+          const g = ctx.createRadialGradient(mx, my, 2, mx, my, mr);
+          g.addColorStop(0, `rgba(135, 170, 215, ${0.19 * mistStrength})`);
+          g.addColorStop(1, 'rgba(135, 170, 215, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (bodyAlpha <= 0.01) return;
+
+      ctx.save();
+      ctx.globalAlpha = bodyAlpha;
+      const driftX = -dissolve * 24;
+      ctx.translate(f.x + driftX, groundY);
+      ctx.scale(f.facing * f.scale, f.scale * f.heightVar);
+
+      const laughBob = Math.sin(t * 5.2 + f.x) * 3.2 * (1 - dissolve);
+      const headTilt = Math.sin(t * 3.6 + f.x * 0.1) * 0.08 * (1 - dissolve);
+
+      ctx.fillStyle = '#0e090a';
+
+      // Sculpted legs (relaxed standing stance)
+      ctx.beginPath();
+      // Back leg
+      ctx.moveTo(-17, -158);
+      ctx.lineTo(-26, -78);
+      ctx.lineTo(-22, -6);
+      ctx.lineTo(-4, -6);
+      ctx.lineTo(-2, -82);
+      ctx.lineTo(4, -155);
+      // Front leg
+      ctx.moveTo(4, -155);
+      ctx.lineTo(14, -76);
+      ctx.lineTo(12, -6);
+      ctx.lineTo(31, -6);
+      ctx.lineTo(28, -80);
+      ctx.lineTo(24, -158);
+      ctx.closePath();
+      ctx.fill();
+
+      // Shoes
+      ctx.beginPath();
+      ctx.ellipse(-10, -4, 15, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(24, -4, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tailored coat / jacket torso
+      ctx.beginPath();
+      ctx.moveTo(-26, -150);
+      ctx.bezierCurveTo(-34, -205, -34, -264, -22, -290 + laughBob);
+      ctx.quadraticCurveTo(0, -304 + laughBob, 25, -288 + laughBob);
+      ctx.bezierCurveTo(34, -258, 32, -200, 29, -148);
+      ctx.closePath();
+      ctx.fill();
+
+      // Expressive arms based on gestureType
+      ctx.strokeStyle = '#0e090a';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 17;
+
+      const wave = Math.sin(t * 4.5 + f.x) * 14 * (1 - dissolve);
+      if (f.gestureType === 'laugh') {
+        ctx.beginPath();
+        ctx.moveTo(16, -274 + laughBob);
+        ctx.quadraticCurveTo(44, -238 + laughBob, 38, -264 + wave + laughBob);
+        ctx.stroke();
+      } else if (f.gestureType === 'cup') {
+        ctx.beginPath();
+        ctx.moveTo(14, -272 + laughBob);
+        ctx.quadraticCurveTo(30, -224 + laughBob, 42, -230 + laughBob);
+        ctx.stroke();
+        // Warm cup silhouette
+        ctx.fillRect(38, -242 + laughBob, 12, 15);
+      } else if (f.gestureType === 'talk') {
+        ctx.beginPath();
+        ctx.moveTo(18, -274 + laughBob);
+        ctx.quadraticCurveTo(46, -246 + laughBob, 52, -268 - wave * 0.8 + laughBob);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(16, -272 + laughBob);
+        ctx.quadraticCurveTo(32, -225 + laughBob, 24, -182 + laughBob);
+        ctx.stroke();
+      }
+
+      // Neck & sculpted head with hair contour
+      ctx.save();
+      ctx.translate(4, -302 + laughBob);
+      ctx.rotate(headTilt);
+      ctx.fillRect(-8, -14, 16, 20);
+      ctx.beginPath();
+      ctx.arc(2, -32, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chin / profile nose hint
+      ctx.beginPath();
+      ctx.moveTo(22, -36);
+      ctx.lineTo(28, -28);
+      ctx.lineTo(23, -24);
+      ctx.lineTo(21, -13);
+      ctx.lineTo(8, -10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hair silhouette
+      if (f.hairStyle === 'soft') {
+        ctx.beginPath();
+        ctx.arc(-4, -35, 25, Math.PI * 0.75, Math.PI * 2.05);
+        ctx.lineTo(-18, -14);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(0, -52, 23, 9, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Warm golden rim-light on inner edge facing the center conversation
+      ctx.strokeStyle = `rgba(255, 204, 118, ${0.32 * bodyAlpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, -284 + laughBob);
+      ctx.quadraticCurveTo(33, -230, 29, -152);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws the central protagonist silhouette with smooth continuous posture morphing:
+     *   stillness = 0.0 -> Lively, animated talking & laughing (Scene 1)
+     *   stillness = 1.0 -> Quiet, contemplative, head slightly bowed, hands tucked in coat pockets (Scenes 3–4)
+     */
+    function drawProtagonist(ctx, x, groundY, scale, stillness, t, rimColor, rimAlpha) {
+      ctx.save();
+      ctx.translate(x, groundY);
+      ctx.scale(scale, scale);
+
+      const lively = 1 - stillness;
+      const breath = Math.sin(t * 1.8) * 2.2;
+      const laughBounce = Math.sin(t * 5.8) * 4.5 * lively;
+      const shoulderDrop = stillness * 7;
+      const coatSway = Math.sin(t * 2.6) * (1.8 + stillness * 4.5);
+
+      ctx.fillStyle = '#05070e';
+
+      // --- LEGS & TROUSERS (Natural grounded stance) ---
+      const stanceSpread = lerp(18, 12, stillness);
+      ctx.beginPath();
+      // Left leg
+      ctx.moveTo(-21, -162);
+      ctx.quadraticCurveTo(-24 - stanceSpread * 0.2, -85, -18 - stanceSpread * 0.35, -7);
+      ctx.lineTo(-1 - stanceSpread * 0.25, -7);
+      ctx.quadraticCurveTo(-2, -84, 0, -158);
+      // Right leg
+      ctx.moveTo(1, -158);
+      ctx.quadraticCurveTo(8, -84, 6 + stanceSpread * 0.25, -7);
+      ctx.lineTo(24 + stanceSpread * 0.35, -7);
+      ctx.quadraticCurveTo(26 + stanceSpread * 0.15, -86, 21, -162);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tailored shoes
+      ctx.beginPath();
+      ctx.ellipse(-12 - stanceSpread * 0.3, -4, 17, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(18 + stanceSpread * 0.3, -4, 18, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // --- LONG TAILORED COAT / TORSO ---
+      const torsoTopY = -302 + shoulderDrop + breath + laughBounce;
+      ctx.beginPath();
+      ctx.moveTo(-28 + coatSway * 0.6, -138); // left coat hem
+      ctx.bezierCurveTo(-36, -198, -38, -264, -31, torsoTopY + 12); // left side
+      ctx.quadraticCurveTo(-22, torsoTopY - 4, -8, torsoTopY - 5); // left shoulder
+      ctx.lineTo(10, torsoTopY - 5); // collar base
+      ctx.quadraticCurveTo(25, torsoTopY - 3, 33, torsoTopY + 12); // right shoulder
+      ctx.bezierCurveTo(38, -262, 37, -196, 31 + coatSway, -138); // right coat hem
+      ctx.quadraticCurveTo(2, -133, -28 + coatSway * 0.6, -138);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle upturned coat collar
+      ctx.beginPath();
+      ctx.moveTo(-16, torsoTopY + 2);
+      ctx.lineTo(-12, torsoTopY - 15);
+      ctx.lineTo(13, torsoTopY - 15);
+      ctx.lineTo(17, torsoTopY + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // --- ARTICULATED ARMS (Morphing from lively gestures -> hands tucked in coat pockets) ---
+      ctx.strokeStyle = '#05070e';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Left arm
+      const lGestureX = -68 - Math.sin(t * 4.6) * 16;
+      const lGestureY = torsoTopY + 24 + Math.cos(t * 5.2) * 18;
+      const lPocketElbowX = -42;
+      const lPocketElbowY = torsoTopY + 72;
+      const lPocketHandX = -21;
+      const lPocketHandY = torsoTopY + 114;
+
+      const lElbowX = lerp(-54, lPocketElbowX, stillness);
+      const lElbowY = lerp(torsoTopY + 56, lPocketElbowY, stillness);
+      const lHandX = lerp(lGestureX, lPocketHandX, stillness);
+      const lHandY = lerp(lGestureY, lPocketHandY, stillness);
+
+      ctx.lineWidth = 18.5;
+      ctx.beginPath();
+      ctx.moveTo(-28, torsoTopY + 16);
+      ctx.quadraticCurveTo(lElbowX, lElbowY, lHandX, lHandY);
+      ctx.stroke();
+
+      // Right arm
+      const rGestureX = 72 + Math.cos(t * 4.9) * 15;
+      const rGestureY = torsoTopY + 16 + Math.sin(t * 5.5) * 19;
+      const rPocketElbowX = 43;
+      const rPocketElbowY = torsoTopY + 72;
+      const rPocketHandX = 22;
+      const rPocketHandY = torsoTopY + 114;
+
+      const rElbowX = lerp(56, rPocketElbowX, stillness);
+      const rElbowY = lerp(torsoTopY + 52, rPocketElbowY, stillness);
+      const rHandX = lerp(rGestureX, rPocketHandX, stillness);
+      const rHandY = lerp(rGestureY, rPocketHandY, stillness);
+
+      ctx.beginPath();
+      ctx.moveTo(29, torsoTopY + 16);
+      ctx.quadraticCurveTo(rElbowX, rElbowY, rHandX, rHandY);
+      ctx.stroke();
+
+      // Expressive hand contours when gesturing
+      if (lively > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = lively;
+        ctx.beginPath();
+        ctx.ellipse(lHandX - 4, lHandY - 3, 9, 6, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(rHandX + 4, rHandY - 3, 9, 6, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // --- NECK & SCULPTED HEAD (Tilts cheerfully back in Scene 1 -> slightly bowed in Scenes 3–4) ---
+      const headPivotY = torsoTopY - 8;
+      const headAngle = lerp(
+        -0.12 + Math.sin(t * 4.8) * 0.09, // Lively, laughing tilt
+        0.19 + Math.sin(t * 1.1) * 0.025, // Quiet, contemplative slight bow
+        stillness
+      );
+      const headShiftX = lerp(0, 7, stillness);
+      const headShiftY = lerp(0, 5, stillness);
+
+      ctx.save();
+      ctx.translate(headShiftX, headPivotY + headShiftY);
+      ctx.rotate(headAngle);
+
+      // Neck
+      ctx.fillRect(-8.5, -14, 17, 22);
+
+      // Head cranium
+      ctx.beginPath();
+      ctx.arc(1, -35, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle 3/4 profile jawline & nose silhouette (facing slightly right toward the lamp)
+      ctx.beginPath();
+      ctx.moveTo(23, -40);
+      ctx.lineTo(30, -31);
+      ctx.lineTo(25, -26);
+      ctx.lineTo(25, -18);
+      ctx.lineTo(18, -11);
+      ctx.lineTo(4, -9);
+      ctx.closePath();
+      ctx.fill();
+
+      // Modern softly tousled short hair contour
+      ctx.beginPath();
+      ctx.moveTo(-25, -34);
+      ctx.bezierCurveTo(-28, -57, -8, -66, 12, -61);
+      ctx.bezierCurveTo(24, -58, 28, -48, 25, -40);
+      ctx.quadraticCurveTo(10, -48, -12, -42);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm rim-light along crown & brow
+      if (rimAlpha > 0.01) {
+        ctx.strokeStyle = `rgba(${rimColor}, ${rimAlpha})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(1, -35, 26.2, -1.75, 0.15);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Rim-light along shoulders & coat contour
+      if (rimAlpha > 0.01) {
+        ctx.strokeStyle = `rgba(${rimColor}, ${rimAlpha * 0.82})`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(11, torsoTopY - 5);
+        ctx.quadraticCurveTo(27, torsoTopY - 2, 34, torsoTopY + 16);
+        ctx.quadraticCurveTo(43, torsoTopY + 56, rElbowX, rElbowY);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(${rimColor}, ${rimAlpha * 0.45})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-10, torsoTopY - 5);
+        ctx.quadraticCurveTo(-26, torsoTopY - 2, -32, torsoTopY + 16);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws wet cobblestone pavement, shimmering lamp reflection, and rain splashes.
+     */
+    function drawWetStreetGround(ctx, groundY, wetness, lampX, lampAlpha, manX, pulse, t) {
+      // Dark wet cobblestone base
+      const groundGrad = ctx.createLinearGradient(0, groundY, 0, H);
+      groundGrad.addColorStop(0, lerpRGB([28, 17, 13], [8, 14, 28], wetness));
+      groundGrad.addColorStop(0.42, lerpRGB([16, 10, 9], [5, 9, 19], wetness));
+      groundGrad.addColorStop(1, '#020408');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(-120, groundY, W + 240, H - groundY + 160);
+
+      // Subtle horizon curb line
+      ctx.strokeStyle = `rgba(140, 175, 225, ${0.12 * wetness})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-100, groundY);
+      ctx.lineTo(W + 100, groundY);
+      ctx.stroke();
+
+      // Subtle cobblestone horizontal bands
+      ctx.save();
+      for (let row = 0; row < 14; row++) {
+        const ry = groundY + 14 + row * row * 2.15;
+        if (ry > H + 40) break;
+        const rowAlpha = (0.04 + 0.05 * wetness) * (1 - row / 16);
+        ctx.strokeStyle = `rgba(180, 205, 240, ${rowAlpha})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-80, ry);
+        ctx.lineTo(W + 80, ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Warm pool of streetlamp light & shimmering water reflections
+      if (lampAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = lampAlpha;
+
+        // Main warm golden reflection puddle
+        const puddleGrad = ctx.createRadialGradient(
+          lampX,
+          groundY + 55,
+          12,
+          lampX,
+          groundY + 110,
+          280
+        );
+        puddleGrad.addColorStop(0, `rgba(255, 208, 118, ${0.34 * pulse})`);
+        puddleGrad.addColorStop(0.45, `rgba(245, 172, 74, ${0.15 * pulse})`);
+        puddleGrad.addColorStop(1, 'rgba(245, 172, 74, 0)');
+        ctx.fillStyle = puddleGrad;
+        ctx.fillRect(lampX - 280, groundY, 560, 320);
+
+        // Shimmering wet cobblestone reflection streaks stretching downward
+        for (let i = 0; i < 22; i++) {
+          const frac = i / 22;
+          const sy = groundY + 14 + frac * 285;
+          const shimmer = Math.sin(t * 3.4 + i * 1.35) * (10 + frac * 24);
+          const halfW = (62 - frac * 34) + Math.sin(t * 2.5 + i) * 14;
+          const streakA = (0.28 - frac * 0.22) * pulse * (0.65 + 0.35 * Math.sin(t * 4.2 + i * 2.1));
+
+          ctx.fillStyle = `rgba(255, 205, 118, ${clamp(streakA, 0, 0.35)})`;
+          ctx.beginPath();
+          ctx.roundRect(lampX - halfW + shimmer * 0.45, sy, halfW * 2, 2.2 + frac * 1.8, 2);
+          ctx.fill();
+        }
+
+        // Soft inverted dark reflection of the solitary man on wet pavement
+        const manRefGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 230);
+        manRefGrad.addColorStop(0, 'rgba(2, 4, 10, 0.62)');
+        manRefGrad.addColorStop(1, 'rgba(2, 4, 10, 0)');
+        ctx.fillStyle = manRefGrad;
+        ctx.beginPath();
+        ctx.ellipse(manX + 4, groundY + 86, 26, 95, 0.04, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Animated raindrop splash ripples on wet cobblestones
+      if (wetness > 0.15) {
+        ctx.save();
+        for (const sp of RAIN_SPLASHES) {
+          const cycle = ((t + sp.offset) % sp.period) / sp.period;
+          const r = sp.maxR * easeOutCubic(cycle);
+          const alpha = (1 - cycle) * 0.32 * wetness;
+          if (alpha <= 0.01) continue;
+
+          // Tint ripples golden inside the lamp light cone, silver-blue outside
+          const distLamp = Math.abs(sp.x - lampX);
+          const inLamp = lampAlpha * clamp(1 - distLamp / 230, 0, 1);
+          const color = lerpRGB([165, 200, 245], [255, 206, 120], inLamp);
+
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, r, r * 0.3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Draws cross-browser centered text with exact letter-spacing (tracking) support.
+     */
+    function drawTrackedCenteredText(ctx, text, centerX, y, trackingPx) {
+      if (!trackingPx || Math.abs(trackingPx) < 0.05) {
+        ctx.fillText(text, centerX, y);
+        return;
+      }
+      const chars = Array.from(text);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const totalWidth =
+        widths.reduce((sum, w) => sum + w, 0) + trackingPx * Math.max(0, chars.length - 1);
+      let cursorX = centerX - totalWidth * 0.5;
+      ctx.save();
+      ctx.textAlign = 'left';
+      for (let i = 0; i < chars.length; i++) {
+        ctx.fillText(chars[i], cursorX, y);
+        cursorX += widths[i] + trackingPx;
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Draws synced warm cream-gold serif subtitles in the lower-third safe zone.
+     */
+    function drawSubtitles(ctx, t) {
+      if (!state.hasStarted) return;
+
+      for (const cue of SUBTITLES) {
+        if (t < cue.start || t > cue.end) continue;
+
+        const dur = cue.end - cue.start;
+        const fadeDur = Math.min(0.42, dur * 0.32);
+        const fadeIn = smoothstep(cue.start, cue.start + fadeDur, t);
+        const fadeOut = 1 - smoothstep(cue.end - fadeDur, cue.end, t);
+        const alpha = clamp(fadeIn * fadeOut, 0, 1);
+        if (alpha <= 0.01) continue;
+
+        const progress = clamp((t - cue.start) / dur, 0, 1);
+        const baseY = H * 0.81;
+        const lineHeight = cue.echo ? 44 : 52;
+        const tracking = cue.echo ? lerp(1.0, 5.2, progress) : 0.4;
+        const yDrift = cue.echo ? lerp(4, -5, progress) : lerp(6, 0, fadeIn);
+
+        ctx.save();
+        ctx.globalAlpha = cue.echo ? alpha * 0.84 : alpha;
+        ctx.font = `${cue.italic ? 'italic 400' : '500'} ${cue.size}px "Playfair Display", Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Deep legibility shadow
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 4;
+
+        ctx.fillStyle = cue.echo ? '#f5dca8' : '#fbf0d8';
+
+        cue.lines.forEach((line, idx) => {
+          const ly = baseY + yDrift + (idx - (cue.lines.length - 1) * 0.5) * lineHeight;
+          drawTrackedCenteredText(ctx, line, W * 0.5, ly, tracking);
+        });
+
+        // Subtle warm golden aura pass
+        ctx.shadowColor = 'rgba(245, 194, 107, 0.45)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 0;
+        cue.lines.forEach((line, idx) => {
+          const ly = baseY + yDrift + (idx - (cue.lines.length - 1) * 0.5) * lineHeight;
+          drawTrackedCenteredText(ctx, line, W * 0.5, ly, tracking);
+        });
+
+        ctx.restore();
+        break;
+      }
+    }
+
+    /**
+     * Draws subtle cinematic vignette and fine film grain overlay.
+     */
+    function drawVignetteAndGrain(ctx) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.drawImage(grainCanvas, 0, 0, W, H);
+      ctx.restore();
+
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.47, W * 0.3, W * 0.5, H * 0.5, H * 0.68);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.68, 'rgba(0, 0, 0, 0.26)');
+      vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // =========================================================================
+    // MASTER CONTINUOUS 4-SCENE COMPOSITOR (0.0s – 14.7s)
+    // =========================================================================
+    function renderFrame(t) {
+      t = clamp(t, 0, TOTAL_DURATION);
+
+      // Continuous phase weights across the 4-scene narrative arc
+      // Scene 1: 0.0 – 3.7 (Warm past & laughter)
+      // Scene 2: 3.7 – 6.9 (Color shift, friends dissolve into mist, wind & rain begin)
+      // Scene 3: 6.9 – 10.6 (Solitary silence beneath vintage streetlamp & crescent moon)
+      // Scene 4: 10.6 – 14.7 (Camera pull-back, golden particles rise, fade to pure black 13.0–14.7)
+
+      const coldShift = smoothstep(3.65, 6.75, t);      // 0 = warm amber, 1 = deep midnight blue
+      const stillness = smoothstep(3.9, 7.1, t);        // 0 = lively gestures, 1 = hands in coat pockets
+      const lampReveal = smoothstep(5.9, 7.35, t);      // Vintage streetlamp fades smoothly into view
+      const moonReveal = smoothstep(5.4, 7.3, t);       // Crescent moon & starry twilight sky
+      const rainIntensity =
+        smoothstep(4.2, 6.6, t) * lerp(1.0, 0.58, smoothstep(10.6, 13.5, t));
+      const windIntensity =
+        smoothstep(3.8, 5.2, t) * (1 - smoothstep(7.2, 9.2, t));
+      const pullBack = smoothstep(10.6, 14.5, t);       // Scene 4 slow camera pull-back
+      const goldenAscent = smoothstep(10.6, 12.2, t);   // Particles rising toward crescent moon
+
+      // Heartbeat-like subtle pulse on the vintage streetlamp in Scenes 3–4
+      const hbPhase = (t * 0.92) % 1;
+      const heartbeat =
+        Math.exp(-Math.pow((hbPhase - 0.14) / 0.06, 2)) * 0.11 +
+        Math.exp(-Math.pow((hbPhase - 0.32) / 0.08, 2)) * 0.06;
+      const lampPulse = 0.93 + heartbeat + Math.sin(t * 2.1) * 0.025;
+
+      // Camera zoom & framing progression
+      const scene1Zoom = lerp(1.0, 1.065, smoothstep(0.0, 3.7, t));
+      const scene2Hold = lerp(scene1Zoom, 1.02, smoothstep(3.7, 7.0, t));
+      const finalZoom = lerp(scene2Hold, 0.85, pullBack);
+      const camOffsetY = lerp(0, -34, pullBack);
+
+      // Clear full canvas
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.56 + camOffsetY);
+      ctx.scale(finalZoom, finalZoom);
+      ctx.translate(-W * 0.5, -H * 0.56);
+
+      // -----------------------------------------------------------------------
+      // 1. SKY GRADIENT (Warm golden-amber #2b1a12/#5c341e -> Midnight blue #050b1a/#102447)
+      // -----------------------------------------------------------------------
+      const skyTop = lerpRGB([43, 26, 18], [5, 11, 26], coldShift);
+      const skyMid = lerpRGB([92, 52, 30], [11, 24, 52], coldShift);
+      const skyLow = lerpRGB([148, 86, 44], [16, 36, 71], coldShift);
+
+      const skyGrad = ctx.createLinearGradient(0, -140, 0, 960);
+      skyGrad.addColorStop(0, skyTop);
+      skyGrad.addColorStop(0.54, skyMid);
+      skyGrad.addColorStop(1, skyLow);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(-160, -180, W + 320, 1220);
+
+      // Subtle warm glow behind Scene 1 gathering
+      const warmHazeAlpha = 1 - coldShift;
+      if (warmHazeAlpha > 0.01) {
+        const haze = ctx.createRadialGradient(W * 0.5, 680, 20, W * 0.5, 680, 470);
+        haze.addColorStop(0, `rgba(255, 190, 98, ${0.42 * warmHazeAlpha})`);
+        haze.addColorStop(0.55, `rgba(224, 130, 56, ${0.18 * warmHazeAlpha})`);
+        haze.addColorStop(1, 'rgba(224, 130, 56, 0)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(-140, 120, W + 280, 900);
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. TWILIGHT STARS & CRESCENT MOON (Emerging in Scene 2, radiant in Scenes 3–4)
+      // -----------------------------------------------------------------------
+      if (moonReveal > 0.01) {
+        for (const s of STARS) {
+          const tw = 0.35 + 0.65 * Math.sin(t * s.speed + s.phase);
+          const a = moonReveal * (0.22 + 0.68 * tw);
+          ctx.fillStyle = `rgba(248, 242, 224, ${a})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y - 40, s.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (s.cross && tw > 0.72) {
+            ctx.strokeStyle = `rgba(255, 244, 212, ${a * 0.55})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(s.x - 5, s.y - 40);
+            ctx.lineTo(s.x + 5, s.y - 40);
+            ctx.moveTo(s.x, s.y - 45);
+            ctx.lineTo(s.x, s.y - 35);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Crescent moon centered gracefully in upper twilight sky
+      drawCrescentMoon(ctx, W * 0.5, 222, 42, moonReveal);
+
+      // Subtle drifting midnight clouds
+      if (coldShift > 0.1) {
+        ctx.save();
+        ctx.globalAlpha = coldShift * 0.22;
+        const cShift = t * 9;
+        const clouds = [
+          { x: 140 + cShift, y: 310, rx: 170, ry: 26 },
+          { x: 560 - cShift * 0.7, y: 380, rx: 190, ry: 28 },
+          { x: 320 + cShift * 0.5, y: 470, rx: 220, ry: 22 },
+        ];
+        for (const c of clouds) {
+          const cg = ctx.createRadialGradient(c.x, c.y, 10, c.x, c.y, c.rx);
+          cg.addColorStop(0, 'rgba(72, 112, 168, 0.55)');
+          cg.addColorStop(1, 'rgba(72, 112, 168, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. LAYERED PARALLAX HILLS, DISTANT BUILDINGS & SWAYING TREES
+      // -----------------------------------------------------------------------
+      const groundY = 935;
+
+      // Far rolling hills
+      ctx.fillStyle = lerpRGB([46, 26, 19], [8, 17, 36], coldShift);
+      ctx.beginPath();
+      ctx.moveTo(-160, groundY);
+      ctx.quadraticCurveTo(120, 745, 360, 795);
+      ctx.quadraticCurveTo(580, 835, W + 160, 735);
+      ctx.lineTo(W + 160, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Distant city rooflines (dimming as night deepens)
+      const buildingFill = lerpRGB([32, 18, 14], [6, 12, 26], coldShift);
+      const winAlphaScale = lerp(0.85, 0.2, coldShift);
+      ctx.save();
+      for (const b of FAR_BUILDINGS) {
+        const topY = groundY - b.h;
+        ctx.fillStyle = buildingFill;
+        ctx.fillRect(b.x, topY, b.w, b.h + 10);
+        if (b.roofPeak) {
+          ctx.beginPath();
+          ctx.moveTo(b.x - 4, topY);
+          ctx.lineTo(b.x + b.w * 0.5, topY - 22);
+          ctx.lineTo(b.x + b.w + 4, topY);
+          ctx.closePath();
+          ctx.fill();
+        }
+        for (const w of b.wins) {
+          ctx.fillStyle = `rgba(255, 198, 110, ${w.a * winAlphaScale})`;
+          ctx.fillRect(b.x + w.dx, topY + w.dy, 5.5, 8);
+        }
+      }
+      ctx.restore();
+
+      // Side silhouettes of dark swaying trees framing the lonely street
+      const treeSway = Math.sin(t * 1.9) * (3 + windIntensity * 14);
+      ctx.fillStyle = lerpRGB([22, 12, 10], [4, 8, 18], coldShift);
+      // Left tree canopy
+      ctx.beginPath();
+      ctx.moveTo(-90, groundY);
+      ctx.lineTo(-40, 560);
+      ctx.quadraticCurveTo(35 + treeSway, 595, 78 + treeSway, 648);
+      ctx.quadraticCurveTo(18 + treeSway * 0.6, 675, -15, 725);
+      ctx.lineTo(-10, groundY);
+      ctx.closePath();
+      ctx.fill();
+      // Right distant foliage
+      ctx.beginPath();
+      ctx.moveTo(W + 90, groundY);
+      ctx.lineTo(W + 25, 620);
+      ctx.quadraticCurveTo(W - 45 + treeSway, 650, W - 75 + treeSway, 705);
+      ctx.quadraticCurveTo(W - 22, 745, W + 10, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      // -----------------------------------------------------------------------
+      // 4. WARM BOKEH & FESTOON STRING LIGHTS (Scene 1 -> fade out in Scene 2)
+      // -----------------------------------------------------------------------
+      const bokehAlpha = 1 - smoothstep(3.6, 5.8, t);
+      if (bokehAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = bokehAlpha;
+        for (const bk of WARM_BOKEH) {
+          const bx = ((bk.x + bk.vx * t) % (W + 100) + (W + 100)) % (W + 100) - 50;
+          const by = ((bk.y + bk.vy * t) % 720 + 720) % 720 + 130;
+          const pulse = 0.72 + 0.28 * Math.sin(t * 2.2 + bk.phase);
+          const g = ctx.createRadialGradient(bx, by, 2, bx, by, bk.r);
+          g.addColorStop(0, `rgba(${bk.tint}, ${bk.alpha * pulse})`);
+          g.addColorStop(1, `rgba(${bk.tint}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(bx, by, bk.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawFestoonLights(ctx, t, 1 - smoothstep(3.7, 5.5, t));
+
+      // -----------------------------------------------------------------------
+      // 5. WET COBBLESTONE GROUND & SHIMMERING REFLECTIONS
+      // -----------------------------------------------------------------------
+      const lampX = 468;
+      const manX = lerp(W * 0.5, 326, smoothstep(5.4, 7.3, t));
+
+      drawWetStreetGround(ctx, groundY, coldShift, lampX, lampReveal, manX, lampPulse, t);
+
+      // -----------------------------------------------------------------------
+      // 6. VINTAGE STREETLAMP (Scenes 3 & 4)
+      // -----------------------------------------------------------------------
+      drawVintageStreetlamp(ctx, lampX, groundY + 4, 1.0, lampReveal, lampPulse, t);
+
+      // -----------------------------------------------------------------------
+      // 7. SURROUNDING FRIENDS (Scene 1 -> Dissolve into mist in Scene 2)
+      // -----------------------------------------------------------------------
+      FRIENDS.forEach((f, idx) => {
+        drawFriendSilhouette(ctx, f, MIST_WISPS[idx], groundY + 4, t);
+      });
+
+      // -----------------------------------------------------------------------
+      // 8. PROTAGONIST SILHOUETTE (Continuous emotional arc Scenes 1 -> 4)
+      // -----------------------------------------------------------------------
+      const rimColor =
+        lampReveal > 0.35
+          ? '255, 204, 118' // Warm golden streetlamp rim
+          : coldShift > 0.5
+          ? '175, 210, 255' // Cool rainy midnight rim
+          : '255, 206, 128'; // Warm evening rim
+      const rimAlpha = lerp(0.42, 0.52 * lampPulse, lampReveal);
+
+      drawProtagonist(ctx, manX, groundY + 6, 1.04, stillness, t, rimColor, rimAlpha);
+
+      // -----------------------------------------------------------------------
+      // 9. DRIFTING GOLDEN LIGHT PARTICLES (Cheerful in Scene 1, rising toward moon in Scene 4)
+      // -----------------------------------------------------------------------
+      const orbVisible = Math.max(1 - smoothstep(3.8, 5.4, t), goldenAscent * 0.95);
+      if (orbVisible > 0.01) {
+        ctx.save();
+        for (const orb of GOLDEN_ORBS) {
+          const speedMult = goldenAscent > 0.1 ? 1.15 : 0.85;
+          const oy = ((orb.y0 + orb.vy * speedMult * t) % 980 + 980) % 980 + 80;
+          // In Scene 4, cluster particles gracefully around the streetlamp rising up toward the moon
+          const spreadFactor = lerp(1.0, 0.72, goldenAscent);
+          const centerPull = lerp(orb.x0, W * 0.5 + (orb.x0 - W * 0.5) * spreadFactor, goldenAscent);
+          const ox = centerPull + Math.sin(t * 1.7 + orb.phase) * orb.sway;
+          const tw = 0.4 + 0.6 * Math.sin(t * 3.2 + orb.phase);
+          const a = orb.alpha * tw * orbVisible;
+
+          // Soft glow halo
+          const g = ctx.createRadialGradient(ox, oy, 0.5, ox, oy, orb.r * 3.8);
+          g.addColorStop(0, `rgba(255, 240, 190, ${a})`);
+          g.addColorStop(0.45, `rgba(245, 194, 107, ${a * 0.42})`);
+          g.addColorStop(1, 'rgba(245, 194, 107, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(ox, oy, orb.r * 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. WIND-BLOWN AUTUMN LEAVES (Scene 2 transition)
+      // -----------------------------------------------------------------------
+      if (windIntensity > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = windIntensity * 0.82;
+        for (const lf of WIND_LEAVES) {
+          const lx =
+            (((lf.x0 + lf.speedX * t) % (W + 260)) + (W + 260)) % (W + 260) - 120;
+          const ly =
+            (((lf.y0 + lf.speedY * t + Math.sin(t * 3.5 + lf.phase) * 32) % 940) + 940) %
+              940 +
+            60;
+          const rot = t * lf.rotSpeed + lf.phase;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(rot);
+          ctx.fillStyle = `hsla(${lf.hue}, 74%, 48%, 0.85)`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, lf.size, lf.size * 0.42, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // 11. SLANTING RAIN STREAKS (Illuminated gold inside the streetlamp cone)
+      // -----------------------------------------------------------------------
+      if (rainIntensity > 0.01) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        const rainSlant = lerp(-0.22, -0.1, smoothstep(6.5, 10.8, t));
+        const speedScale = lerp(1.0, 0.72, pullBack); // Gentle slow-down in Scene 4
+
+        for (const rd of RAIN_DROPS) {
+          const ry = ((rd.y0 + rd.speed * speedScale * t) % (H + 140)) - 70;
+          const rx =
+            (((rd.x0 + ry * rainSlant) % (W + 220)) + (W + 220)) % (W + 220) - 90;
+
+          // Check if drop passes through the golden streetlamp beam
+          const dxLamp = rx - lampX;
+          const dyLamp = ry - (groundY - 515);
+          const inBeam =
+            lampReveal > 0.1 && dyLamp > -20 && ry < groundY + 15
+              ? clamp(1 - Math.abs(dxLamp) / (38 + Math.max(0, dyLamp) * 0.48), 0, 1) * lampReveal
+              : 0;
+
+          ctx.lineWidth = rd.width + inBeam * 0.55;
+          ctx.strokeStyle =
+            inBeam > 0.15
+              ? `rgba(255, 222, 150, ${(rd.alpha + inBeam * 0.35) * rainIntensity})`
+              : `rgba(170, 205, 245, ${rd.alpha * rainIntensity})`;
+
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx + rd.len * rainSlant, ry + rd.len);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore(); // End camera transform
+
+      // -----------------------------------------------------------------------
+      // 12. VIGNETTE, FILM GRAIN & SUBTITLES
+      // -----------------------------------------------------------------------
+      drawVignetteAndGrain(ctx);
+      drawSubtitles(ctx, t);
+
+      // Gentle opening reveal veil (first 0.35s once playback begins)
+      if (state.hasStarted && t < 0.35) {
+        const veil = 1 - smoothstep(0, 0.35, t);
+        ctx.fillStyle = `rgba(0, 0, 0, ${veil * 0.55})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Smooth fade to pure black (#000000) from 13.0s to 14.7s
+      if (t > 13.0) {
+        const fadeOut = smoothstep(13.0, TOTAL_DURATION, t);
+        ctx.fillStyle = `rgba(0, 0, 0, ${fadeOut})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    // =========================================================================
+    // PLAYBACK & AUDIO SYNC CONTROLLER
+    // =========================================================================
+    function updateOverlay(mode) {
+      // mode: 'hidden' | 'play' | 'replay'
+      if (mode === 'hidden') {
+        overlayBtn.classList.add('opacity-0', 'pointer-events-none');
+        overlayBtn.classList.remove('opacity-100');
+      } else {
+        overlayBtn.classList.remove('opacity-0', 'pointer-events-none');
+        overlayBtn.classList.add('opacity-100');
+        if (mode === 'replay') {
+          playSvg.classList.add('hidden');
+          replaySvg.classList.remove('hidden');
+          overlayBtn.setAttribute('aria-label', 'Qayta ijro etish');
+        } else {
+          replaySvg.classList.add('hidden');
+          playSvg.classList.remove('hidden');
+          overlayBtn.setAttribute('aria-label', 'Ijro etish');
+        }
+      }
+    }
+
+    async function startPlayback() {
+      if (state.isEnded || state.currentTime >= TOTAL_DURATION - 0.05) {
+        state.currentTime = 0;
+        state.isEnded = false;
+        try {
+          audioEl.currentTime = 0;
+        } catch (_) {}
+      }
+
+      state.hasStarted = true;
+      state.isPlaying = true;
+      state.lastTs = performance.now();
+      updateOverlay('hidden');
+
+      try {
+        if (Math.abs((audioEl.currentTime || 0) - state.currentTime) > 0.14) {
+          audioEl.currentTime = state.currentTime;
+        }
+        await audioEl.play();
+        state.audioSynced = true;
+      } catch (_) {
+        // Audio missing or blocked -> smoothly run 14.7s internal timer fallback
+        state.audioSynced = false;
+      }
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      try {
+        if (!audioEl.paused) audioEl.pause();
+      } catch (_) {}
+      updateOverlay('play');
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) {
+        pausePlayback();
+      } else {
+        startPlayback();
+      }
+    }
+
+    // 60fps master animation loop
+    function loop(now) {
+      if (state.isPlaying) {
+        if (
+          state.audioSynced &&
+          !audioEl.paused &&
+          !audioEl.ended &&
+          !Number.isNaN(audioEl.currentTime)
+        ) {
+          state.currentTime = audioEl.currentTime;
+        } else {
+          const dt = Math.min(0.1, Math.max(0, (now - state.lastTs) / 1000));
+          state.currentTime += dt;
+        }
+        state.lastTs = now;
+
+        if (state.currentTime >= TOTAL_DURATION) {
+          state.currentTime = TOTAL_DURATION;
+          state.isPlaying = false;
+          state.isEnded = true;
+          try {
+            if (!audioEl.paused) audioEl.pause();
+          } catch (_) {}
+          renderFrame(TOTAL_DURATION);
+          updateOverlay('replay');
+        } else {
+          renderFrame(state.currentTime);
+        }
+      } else {
+        state.lastTs = now;
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // Graceful audio error fallback
+    audioEl.addEventListener('error', () => {
+      state.audioSynced = false;
+    });
+
+    overlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startPlayback();
+    });
+
+    canvas.addEventListener('click', () => {
+      togglePlayback();
+    });
+
+    window.addEventListener('resize', () => {
+      configureHighDPICanvas();
+      renderFrame(state.hasStarted ? state.currentTime : 8.4);
+    });
+
+    // Initialize high-DPI canvas & render atmospheric preview frame (lonely streetlamp twilight)
+    window.addEventListener('load', () => {
+      configureHighDPICanvas();
+      // Atmospheric dark preview frame before pressing Play (starts cleanly at 0.0s on Play)
+      renderFrame(8.4);
+      updateOverlay('play');
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
